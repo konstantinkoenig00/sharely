@@ -52,9 +52,23 @@ const mine=n=>(n.to==='all'||n.to===S.uid)&&n.by!==S.uid;
 const note=(to,text)=>db.collection('notes').add({c:S.c,to,text,pushed:false,ts:Date.now(),by:S.uid});
 const sync=()=>['objects','bookings','todos','expenses','notes'].forEach(k=>S[k]=(S.raw[k]||[]).filter(x=>x.c&&x.c===S.c));
 async function joinC(id){const ref=db.collection('communities').doc(id),s=await ref.get(),d=s.data()||{},mem=d.mem||[];if(!mem.includes(S.uid))await ref.update({mem:mem.concat(S.uid)});const list=S.my.includes(id)?S.my:S.my.concat(id);S.my=list;await db.doc('data/users/'+S.uid+'/mem').set({list:list,last:id});S.comms[id]=Object.assign({},d,{mem:mem.includes(S.uid)?mem:mem.concat(S.uid)});S.c=id;subC();subComms();sync();S.v='home';S.p={};S.h=[];S.f={};S.msg=''}
+async function wipeC(id){for(const c of ['objects','bookings','todos','expenses','notes']){const s=await fs.collection(c).where('c','==',id).get();await Promise.all(s.docs.map(d=>d.ref.delete()))}await fs.doc('communities/'+id).delete()}
+async function dropC(id){S.my=S.my.filter(x=>x!==id);await fs.doc('data/users/'+S.uid+'/mem').set({list:S.my,last:null});S.c=null;subC();subComms();sync();S.v='comm';S.p={};S.h=[];S.f={};S.msg='';r()}
+const admsOf=g=>(g.adm&&g.adm.length)?g.adm:[g.owner].filter(Boolean);
+const isA=g=>admsOf(g).includes(S.uid);
+function gHtml(g){const mem=g.mem||[],ad=admsOf(g),me=isA(g),n=mem.length;let x=`<div class="card"><b>Mitglieder (${n})</b>`;
+ mem.forEach(u=>{x+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>${E(nm(u))}${ad.includes(u)?' <span class="mu">(Admin)</span>':''}</span>${me&&n>=3&&!ad.includes(u)?`<button class="btn s" style="width:auto;margin:0;padding:6px 10px" data-a="mkadm" data-id="${u}">${S.cd==='mk'+u?'Sicher?':'Admin-Rolle übergeben'}</button>`:''}</div>`});
+ x+=`<div class="mu">${n>=2?'Es gibt immer zwei Admins. Löschen müssen beide bestätigen.':'Solange du allein bist, bist du Admin und kannst alles allein.'}</div></div>`;
+ if(g.delreq&&g.delreq!==S.uid&&me)x+=`<div class="warn"><b>${E(nm(g.delreq))}</b> möchte die Gemeinschaft löschen. Alle Objekte, Buchungen und To do’s gehen verloren.<button class="btn d" data-a="delok">${S.cd==='delok'?'Wirklich endgültig löschen?':'Löschen bestätigen'}</button><button class="btn s" data-a="delno">Ablehnen</button></div>`;
+ x+=`<div class="card">`;
+ if(n>1)x+=`<button class="btn s" data-a="leavec">${S.cd==='leave'?'Wirklich verlassen?':'Gemeinschaft verlassen'}</button>`;
+ if(n<=1)x+=`<button class="btn d" data-a="delc">${S.cd==='delc'?'Wirklich löschen? Alle Daten gehen verloren':'Gemeinschaft löschen'}</button>`;
+ else if(me){if(g.delreq===S.uid)x+=`<div class="mu" style="margin-top:8px">Löschantrag wartet auf Bestätigung des anderen Admins.</div><button class="btn s" data-a="delundo">Antrag zurückziehen</button>`;else if(!g.delreq)x+=`<button class="btn d" data-a="delc">${S.cd==='delc'?'Wirklich beantragen?':'Löschen beantragen'}</button>`}
+ return x+`</div>`}
+function norm(i,d){const mem=d.mem||[],cur=admsOf(d),ok=cur.filter(u=>mem.includes(u));if(ok[0]!==S.uid)return;let a=ok.slice();if(mem.length<=1)a=mem.slice();else if(a.length<2)a=a.concat(mem.filter(u=>!a.includes(u)).slice(0,2-a.length));a=a.slice(0,2);if(JSON.stringify(a)!==JSON.stringify(d.adm||[])&&!S['n'+i]){S['n'+i]=1;fs.doc('communities/'+i).update({adm:a}).catch(()=>{}).finally(()=>{S['n'+i]=0})}}
 let U=[],UC=[];const exists=async i=>{try{return (await fs.doc('communities/'+i).get()).exists}catch(e){return false}};
 function subC(){U.forEach(f=>f());U=[];if(!S.c)return;['objects','bookings','todos','expenses','notes'].forEach(c=>U.push(fs.collection(c).where('c','==',S.c).onSnapshot(s=>{S.raw[c]=s.docs.map(d=>Object.assign({id:d.id},d.data()));sync();r()},e=>{S.msg=e.message;r()})))}
-function subComms(){UC.forEach(f=>f());UC=S.my.map(i=>fs.doc('communities/'+i).onSnapshot(s=>{if(s.exists){S.comms[i]=s.data();r()}}))}
+function subComms(){UC.forEach(f=>f());UC=S.my.map(i=>fs.doc('communities/'+i).onSnapshot(s=>{if(s.exists){const d=s.data();S.comms[i]=d;norm(i,d);r()}else if(i===S.c){S.my=S.my.filter(x=>x!==i);S.c=null;subC();sync();S.v='comm';S.p={};S.h=[];S.msg='Diese Gemeinschaft gibt es nicht mehr.';r()}}))}
 const loginHtml=()=>`<div class="top"><h1>Sharely</h1></div>${S.msg?`<div class="warn">${E(S.msg)}</div>`:''}<div class="card"><label>E-Mail</label><input id="em" type="email" autocomplete="username"><label>Passwort (mind. 6 Zeichen)</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" data-a="login">Anmelden</button><button class="btn s" data-a="signup">Neues Konto erstellen</button></div>`;
 async function boot(){if(S.booted)return;S.booted=1;const m=/^#j-([A-Za-z0-9-]+)$/.exec(location.hash);if(m&&await exists(m[1])){await joinC(m[1])}else if(S.last&&S.my.includes(S.last)&&S.comms[S.last]){S.c=S.last;subC();sync()}else if(S.my.length===1&&S.comms[S.my[0]]){S.c=S.my[0];subC();sync()}if(!S.c)S.v='comm';r()}
 const pend=()=>S.bookings.filter(b=>b.u===S.uid&&!b.fb&&ts(b.e,1)<Date.now());
@@ -86,7 +100,7 @@ home(){const p=pend(),s=soon();
  `<div class="tiles">${[['cal','📅','Kalender'],['objs','🚗','Objekte'],['cost','💶','Kosten'],['todo','✅','To do’s'],['set','⚙️','Einstellungen']].map(x=>`<button class="tile" data-a="goto" data-v="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div>`},
 set(){const t=S.tab,e=S.edit,o=e&&e!=='new'?ob(e)||{}:{};
  let h=`<div class="chips"><button class="chip${t==='p'?' on':''}" data-a="tab" data-t="p">Personen</button><button class="chip${t==='o'?' on':''}" data-a="tab" data-t="o">Objekte</button><button class="chip${t==='g'?' on':''}" data-a="tab" data-t="g">Gemeinschaft</button></div>`;
- if(t==='g'){const g=S.comms[S.c]||{},L=BASE+'#j-'+S.c;return h+`<div class="card"><label>Name der Gemeinschaft</label><input id="gn" value="${E(g.name)}"><button class="btn" data-a="savec">Speichern</button></div><div class="card"><label>Einladungslink</label><input id="lk" readonly value="${E(L)}"><button class="btn" data-a="copyl">Link kopieren</button><div class="mu" style="margin-top:8px">Beitreten können nur Personen, die Zugriff auf Sharely haben (Einladung per E-Mail im Teilen-Menü).</div></div><div class="card mu">Mitglieder (${(g.mem||[]).length}): ${(g.mem||[]).map(i=>E(nm(i))).join(', ')}</div>`}
+ if(t==='g'){const g=S.comms[S.c]||{},L=BASE+'#j-'+S.c;return h+`<div class="card"><label>Name der Gemeinschaft</label><input id="gn" value="${E(g.name)}"><button class="btn" data-a="savec">Speichern</button></div><div class="card"><label>Einladungslink</label><input id="lk" readonly value="${E(L)}"><button class="btn" data-a="copyl">Link kopieren</button><div class="mu" style="margin-top:8px">Beitreten können nur Personen, die Zugriff auf Sharely haben (Einladung per E-Mail im Teilen-Menü).</div></div>${gHtml(g)}`}
  if(t==='p')return h+`<div class="card"><label>Dein Name</label><input id="nm" value="${E(nm(S.uid)==='Unbekannt'?'':nm(S.uid))}"><button class="btn" data-a="savename">Speichern</button></div><div class="card"><button class="btn s" data-a="pushon">Push-Nachrichten aktivieren</button><button class="btn d" data-a="logout">Abmelden</button></div><div class="card mu">Mitglieder: ${((S.comms[S.c]||{}).mem||[]).map(i=>E(nm(i))).join(', ')||'–'}</div>`;
  if(e)return h+`<div class="card"><label>Objektname</label><input id="on" value="${E(o.name)}"><label>Kosten pro Einheit (€)</label><input id="op" type="number" step="0.01" min="0" value="${E(o.price)}"><label>Einheit</label><select id="ou">${['Tag','KM','Stunde','Woche'].map(u=>`<option${o.unit===u?' selected':''}>${u}</option>`).join('')}</select><label>Nutzungsbedingungen</label><textarea id="ot" rows="4">${E(o.terms)}</textarea><button class="btn" data-a="saveobj">Speichern</button><button class="btn s" data-a="editobj" data-id="">Abbrechen</button>${e!=='new'?`<button class="btn d" data-a="delobj" data-id="${e}">${S.cd===e?'Wirklich löschen?':'Objekt löschen'}</button>`:''}</div>`;
  return h+S.objects.map(o=>`<div class="card row"><div><b>${E(o.name)}</b><div class="mu">${eur(o.price||0)} pro ${E(o.unit)}</div></div><button class="btn s" style="width:auto" data-a="editobj" data-id="${o.id}">Bearbeiten</button></div>`).join('')+`<button class="btn" data-a="editobj" data-id="new">+ Objekt</button>`},
@@ -133,6 +147,25 @@ function r(){const A=$('#app');
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!db)return;const a=t.dataset.a,D=t.dataset,v=i=>(document.getElementById(i)||{}).value||'';
  try{switch(a){
  case'goto':go(D.v);break;
+ case'leavec':{const g=S.comms[S.c]||{},mem=g.mem||[];
+  if(mem.length<=1)return;
+  if(isA(g)&&mem.length>=3){S.msg='Du bist Admin. Übergib die Admin-Rolle zuerst an ein anderes Mitglied (bei der Mitgliederliste).';r();return}
+  if(S.cd!=='leave'){S.cd='leave';S.msg='Noch einmal tippen, um die Gemeinschaft zu verlassen.';r();return}
+  const id=S.c,up={mem:mem.filter(u=>u!==S.uid)};if(g.delreq===S.uid)up.delreq=null;S.cd=null;await fs.doc('communities/'+id).update(up);await dropC(id);break}
+ case'mkadm':{const g=S.comms[S.c]||{},id=D.id;if(!isA(g)||!(g.mem||[]).includes(id))return;
+  if(S.cd!=='mk'+id){S.cd='mk'+id;S.msg='Du gibst deine Admin-Rolle an '+nm(id)+' ab. Noch einmal tippen zum Bestätigen.';r();return}
+  S.cd=null;await fs.doc('communities/'+S.c).update({adm:admsOf(g).filter(u=>u!==S.uid).concat(id),delreq:null});note(id,nm(S.uid)+' hat dich zum Admin gemacht.');S.msg='Erledigt. '+nm(id)+' ist jetzt Admin.';r();break}
+ case'delc':{const g=S.comms[S.c]||{},mem=g.mem||[];
+  if(mem.length<=1){if(S.cd!=='delc'){S.cd='delc';S.msg='Das löscht die Gemeinschaft mit allen Objekten, Buchungen und To do’s. Noch einmal tippen zum Bestätigen.';r();return}
+   const id=S.c;S.cd=null;await wipeC(id);await dropC(id);break}
+  if(!isA(g)||g.delreq)return;
+  if(S.cd!=='delc'){S.cd='delc';S.msg='Der andere Admin muss das Löschen bestätigen. Noch einmal tippen, um den Antrag zu stellen.';r();return}
+  S.cd=null;await fs.doc('communities/'+S.c).update({delreq:S.uid});const ot=admsOf(g).find(u=>u!==S.uid);if(ot)note(ot,nm(S.uid)+' möchte die Gemeinschaft löschen. Bitte in den Einstellungen bestätigen oder ablehnen.');S.msg='Antrag gestellt. Der andere Admin muss bestätigen.';r();break}
+ case'delundo':{await fs.doc('communities/'+S.c).update({delreq:null});S.msg='Antrag zurückgezogen.';r();break}
+ case'delno':{const g=S.comms[S.c]||{};if(!isA(g)||!g.delreq)return;const q=g.delreq;await fs.doc('communities/'+S.c).update({delreq:null});note(q,nm(S.uid)+' hat das Löschen abgelehnt.');S.msg='Abgelehnt.';r();break}
+ case'delok':{const g=S.comms[S.c]||{};if(!isA(g)||!g.delreq||g.delreq===S.uid)return;
+  if(S.cd!=='delok'){S.cd='delok';S.msg='Noch einmal tippen: alles wird endgültig gelöscht.';r();return}
+  const id=S.c;S.cd=null;await wipeC(id);await dropC(id);break}
  case'login':await auth.signInWithEmailAndPassword(v('em').trim(),v('pw'));break;
  case'signup':await auth.createUserWithEmailAndPassword(v('em').trim(),v('pw'));break;
  case'logout':await auth.signOut();location.reload();break;
