@@ -21,7 +21,7 @@ label{font-size:13px;color:var(--mu)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .chips{display:flex;gap:6px;margin-bottom:10px}.chip{flex:1;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--cd);color:var(--tx)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}.cal i{font-style:normal;text-align:center;font-size:12px;color:var(--mu)}
-.d{aspect-ratio:1;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx);position:relative;padding:0}.d.b{background:var(--a2);color:var(--ac);font-weight:600}.d.t{outline:2px solid var(--ac)}.d.sel{background:var(--ac);color:#fff}.d{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.d{aspect-ratio:1;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx);position:relative;padding:0}.d.b{background:var(--a2);color:var(--ac);font-weight:600}.d.t{outline:1px solid var(--mu)}.d.sd{outline:3px solid var(--ac);outline-offset:1px}.d.sel{background:var(--ac);color:#fff}.d{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .mo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .d s{position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--wa)}
 .warn{background:var(--wb);color:var(--wa);border-radius:10px;padding:10px;margin-bottom:10px}
@@ -95,7 +95,7 @@ function cal(o,click,sel){const d=S.cm,y=d.getFullYear(),m=d.getMonth(),off=(new
  for(let i=0;i<off;i++)h+='<i></i>';
  for(let k=1;k<=n;k++){const ds=iso(new Date(y,m,k)),c=dayB(ds,o).length,t=S.todos.some(t=>t.d===ds&&!t.x&&(!o||t.o===o));
   const sl=sel&&sel[0]&&ds>=sel[0]&&ds<=(sel[1]||sel[0]);
-  h+=`<button class="d${c?' b':''}${sl?' sel':''}${ds===iso(new Date())?' t':''}" ${click?`data-a="${click}" data-d="${ds}"${click==='pk'?' data-pk="1"':''}`:''}>${k}${t?'<s></s>':''}</button>`}
+  h+=`<button class="d${c?' b':''}${sl?' sel':''}${click==='day'&&S.p.day===ds?' sd':''}${ds===iso(new Date())?' t':''}" ${click?`data-a="${click}" data-d="${ds}"${click==='pk'?' data-pk="1"':''}`:''}>${k}${t?'<s></s>':''}</button>`}
  return h+'</div>'}
 
 const T={home:'Sharely',comm:'Gemeinschaft',set:'Einstellungen',objs:'Objekt wählen',info:'Objektinfo',book:'Buchungszeitraum',check:'Kontrolle',done:'Bestätigt',cal:'Kalender',cost:'Kosten',cp:'Person wählen',cb:'Bilanz',co:'Objektübersicht',todo:'To do’s',nt:'Mitteilungen',fb:'Rückmeldung',mine:'Meine Buchungen',bk:'Buchung'};
@@ -295,7 +295,7 @@ document.addEventListener('change',async e=>{const i=e.target;if(!i||i.id!=='dfi
 let LP=null;const pkCell=el=>el&&el.closest?el.closest('.d[data-pk]'):null;
 function paintSel(ns,ne){document.querySelectorAll('.d[data-pk]').forEach(c=>{const d=c.dataset.d;c.classList.toggle('sel',d>=ns&&d<=ne)});const o=ob(S.f.o),tm=(c,d)=>c&&c.length>10?c.slice(10):d,hs=uni(o)==='Stunde',ps=S.f.s,pe=S.f.e;S.f.s=hs?ns+tm(ps,'T08:00'):ns;S.f.e=hs?ne+tm(pe,'T18:00'):ne;const a=document.getElementById('bs'),b=document.getElementById('be');if(a)a.value=S.f.s;if(b)b.value=S.f.e}
 function lpStart(x,y,tg){const c=pkCell(tg);if(!c||S.v!=='book'||!ob(S.f.o))return;const ds=c.dataset.d,sd=(S.f.s||S.f.d||'').slice(0,10),ed=(S.f.e||S.f.d||'').slice(0,10);if(ds!==sd&&ds!==ed)return;
- LP={x,y,anchor:sd===ed?ds:(ds===sd?ed:sd),on:0,t:setTimeout(()=>{if(LP){LP.on=1;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}c.style.transform='scale(1.15)'}},1000)}}
+ LP={x,y,anchor:sd===ed?ds:(ds===sd?ed:sd),on:0,t:setTimeout(()=>{if(LP){LP.on=1;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}c.style.transform='scale(1.15)'}},750)}}
 function lpMove(x,y,e){if(!LP)return;if(!LP.on){if(Math.abs(x-LP.x)>10||Math.abs(y-LP.y)>10){clearTimeout(LP.t);LP=null}return}if(e.cancelable)e.preventDefault();const c=pkCell(document.elementFromPoint(x,y));if(!c)return;const d=c.dataset.d,a=LP.anchor;paintSel(d<a?d:a,d<a?a:d)}
 function lpEnd(){if(!LP)return;clearTimeout(LP.t);if(LP.on){S.nc=Date.now();S.f.pk=2;S.f.ok=0;S.f.warn=0;S.k='';r()}LP=null}
 document.addEventListener('touchstart',e=>{const t=e.touches[0];if(t)lpStart(t.clientX,t.clientY,e.target)},{passive:true});
