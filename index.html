@@ -157,7 +157,10 @@ fb(){const b=S.bookings.find(x=>x.id===S.p.id),o=b&&ob(b.o);if(!o)return'';
 const yrBar=()=>`<div class="row" style="margin-bottom:10px"><button class="ic" data-a="yr" data-d="-1">‹</button><b>${S.yr}</b><button class="ic" data-a="yr" data-d="1">›</button></div>`;
 
 function modalHtml(){const m=S.mo;if(!m)return'';
- if(m.t==='doc'){const d=S.docv;if(!d)return'';const im=(d.type||'').indexOf('image')===0;return `<div class="mo"><div class="card" style="width:100%;max-width:520px;max-height:90vh;overflow:auto"><b>${E(d.name)}</b>${im?`<img src="${E(d.url)}" style="width:100%;margin-top:8px;border-radius:8px">`:`<iframe src="${E(d.url)}" style="width:100%;height:60vh;border:0;margin-top:8px"></iframe>`}<a class="btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="${E(d.url)}" target="_blank" rel="noopener">In neuem Tab öffnen</a><button class="btn s" data-a="kmx">Schließen</button></div></div>`}
+ if(m.t==='doc'){const d=S.docv;if(!d)return'';const im=(d.type||'').indexOf('image')===0;
+  const bt=`<div style="padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-direction:column"><button class="btn" style="margin:0" data-a="sharedoc">Speichern / Teilen</button><button class="btn s" style="margin:0" data-a="kmx">Schließen</button></div>`;
+  if(im)return `<div class="mo" style="padding:0;background:#000;align-items:stretch"><div style="width:100%;display:flex;flex-direction:column;background:#000"><div style="color:#fff;padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px))">${E(d.name)}</div><div style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;min-height:0"><img src="${E(d.url)}" style="max-width:100%;max-height:100%;object-fit:contain"></div><div style="background:var(--bg)">${bt}</div></div></div>`;
+  return `<div class="mo"><div class="card" style="width:100%;max-width:420px"><b>${E(d.name)}</b><div class="mu" style="margin:6px 0">PDF</div><a class="btn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box;margin:0 0 8px" href="${E(d.url)}" target="_blank" rel="noopener">PDF öffnen</a>${bt}</div></div>`}
  const b=S.bookings.find(x=>x.id===m.id),o=b&&ob(b.o);if(!o)return'';const st=m.t==='s';
  return `<div class="mo"><div class="card" style="width:100%;max-width:420px"><h2 style="margin:0 0 4px">${st?'Fahrt starten':'Fahrt beenden'}</h2><div class="mu">${E(o.name)}</div><div style="font-size:30px;font-weight:700;margin:8px 0">${(o.km||0).toLocaleString('de-DE')} km</div><div class="mu">Aktueller KM-Stand laut App${!st&&b.kmS!=null?' · Start bei '+b.kmS+' km':''}</div><label>${st?'Dein KM-Stand beim Losfahren':'Dein KM-Stand beim Abstellen'}</label><input id="mkm" type="number" min="0" inputmode="numeric" value="${E(st?(o.km||''):'')}">${m.err?`<div class="warn">${E(m.err)}</div>`:''}${m.w!=null?'<div class="warn">Weicht vom gespeicherten Stand ab. Noch einmal auf OK tippen zum Bestätigen.</div>':''}<button class="btn" data-a="kmgo">OK</button><button class="btn s" data-a="kmx">Abbrechen</button></div></div>`}
 function r(){const A=$('#app');
@@ -259,7 +262,13 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]')
  case'adddoc':{const dd=S.f.dd;if(!dd){S.msg='Bitte zuerst eine Datei wählen.';r();return}const ref=db.collection('docs').doc();
   await db.collection('docfiles').doc(ref.id).set({c:S.c,data:dd.data});await ref.set({c:S.c,o:S.f.o,name:v('dn').trim()||dd.fn,type:dd.type,by:S.uid,ts:Date.now()});S.f.dd=null;S.f.df=false;S.msg='Dokument hochgeladen.';r();break}
  case'deldoc':{if(S.cd!=='dd'+D.id){S.cd='dd'+D.id;S.msg='Noch einmal tippen, um das Dokument zu löschen.';r();return}S.cd=null;await db.collection('docfiles').doc(D.id).delete();await db.collection('docs').doc(D.id).delete();r();break}
- case'opendoc':{const d=S.docs.find(x=>x.id===D.id);if(!d)return;const s=await db.collection('docfiles').doc(d.id).get();if(!s.exists){S.msg='Datei nicht gefunden.';r();return}const bl=await (await fetch(s.data().data)).blob();S.docv={url:URL.createObjectURL(bl),type:d.type,name:d.name};S.mo={t:'doc'};r();break}
+ case'opendoc':{const d=S.docs.find(x=>x.id===D.id);if(!d)return;const pdf=(d.type||'')==='application/pdf',w=pdf?window.open('','_blank'):null;
+  const s=await db.collection('docfiles').doc(d.id).get();if(!s.exists){if(w)w.close();S.msg='Datei nicht gefunden.';r();return}
+  const bl=await (await fetch(s.data().data)).blob(),url=URL.createObjectURL(bl);S.docv={url,type:d.type||bl.type,name:d.name,blob:bl};
+  if(w){try{w.location.href=url;break}catch(x){}}
+  S.mo={t:'doc'};r();break}
+ case'sharedoc':{const d=S.docv;if(!d)return;try{const f=new File([d.blob],(d.name.replace(/[^\w\- äöüÄÖÜß]/g,'')||'Dokument')+(d.type==='application/pdf'?'.pdf':'.jpg'),{type:d.type});
+   if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else window.open(d.url,'_blank')}catch(x){}break}
  case'pp':S.f.u=D.id;go('cb');break;
  case'addexp':{const x=+v('ea');if(!x||!v('eo')){S.msg='Bitte Betrag angeben.';r();return}await db.collection('expenses').add({c:S.c,o:v('eo'),a:x,t:v('ex'),d:iso(new Date())});S.msg='';r();break}
  case'fb':go('fb',{id:D.id});break;
