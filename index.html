@@ -1,0 +1,192 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sharely</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#1f6feb"><meta name="apple-mobile-web-app-capable" content="yes"><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script><script src="config.js"></script>
+<style>
+:root{--bg:#f4f6f9;--cd:#fff;--tx:#1b2430;--mu:#6b7686;--ac:#1f6feb;--a2:#e8f0fe;--bd:#e1e5ea;--wa:#b45309;--wb:#fff4e0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--cd:#1b222b;--tx:#e8ecf1;--mu:#93a0b1;--ac:#5b9bff;--a2:#1f2f4a;--bd:#2c3642;--wa:#f0b35a;--wb:#3a2d17;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--cd:#1b222b;--tx:#e8ecf1;--mu:#93a0b1;--ac:#5b9bff;--a2:#1f2f4a;--bd:#2c3642;--wa:#f0b35a;--wb:#3a2d17;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{max-width:560px;margin:0 auto;padding:14px}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}.top h1{flex:1;font-size:20px;margin:0}.top small{color:var(--mu);display:block;font-size:12px;font-weight:400}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.tile{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:18px 8px;font-size:15px;color:var(--tx);cursor:pointer}.tile span{display:block;font-size:28px}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:11px 16px;width:100%;margin-top:8px}
+.btn.s{background:var(--a2);color:var(--ac)}.btn.d{background:transparent;color:#c0392b}
+.ic{background:var(--cd);border:1px solid var(--bd);border-radius:10px;width:40px;height:40px;color:var(--tx);position:relative;font-size:18px}
+.bd{position:absolute;top:-6px;right:-6px;background:#d33;color:#fff;border-radius:9px;font-size:11px;padding:1px 6px}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin:4px 0 8px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+label{font-size:13px;color:var(--mu)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.chips{display:flex;gap:6px;margin-bottom:10px}.chip{flex:1;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--cd);color:var(--tx)}.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}.cal i{font-style:normal;text-align:center;font-size:12px;color:var(--mu)}
+.d{aspect-ratio:1;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx);position:relative;padding:0}.d.b{background:var(--a2);color:var(--ac);font-weight:600}.d.t{outline:2px solid var(--ac)}
+.d s{position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--wa)}
+.warn{background:var(--wb);color:var(--wa);border-radius:10px;padding:10px;margin-bottom:10px}
+.mu{color:var(--mu);font-size:14px}.tot{font-weight:700;border-top:1px solid var(--bd);margin-top:8px;padding-top:8px}
+.li{padding:8px 0;border-bottom:1px solid var(--bd)}.li:last-child{border:0}.x{text-decoration:line-through;color:var(--mu)}
+</style></head><body><div id="app">Lädt …</div>
+<script>
+firebase.initializeApp(CFG.firebase);const auth=firebase.auth(),fs=firebase.firestore();
+const $=s=>document.querySelector(s);
+const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={v:'home',p:{},h:[],objects:[],bookings:[],todos:[],expenses:[],notes:[],members:{},raw:{},comms:{},my:[],c:null,cm:new Date(),f:{},tab:'p',yr:new Date().getFullYear(),msg:''};
+let db,user;const BASE=location.origin+location.pathname;
+const go=(v,p)=>{S.h.push([S.v,S.p]);S.v=v;S.p=p||{};S.msg='';r();scrollTo(0,0)};
+const back=()=>{const x=S.h.pop();S.v=x?x[0]:'home';S.p=x?x[1]:{};S.msg='';r()};
+const home=()=>{S.h=[];S.v='home';S.p={};S.f={};S.msg='';r()};
+const ts=(s,e)=>s.length>10?new Date(s).getTime():new Date(s+(e?'T23:59':'T00:00')).getTime();
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fd=s=>{const d=new Date(s.length>10?s:s+'T00:00');return d.toLocaleDateString('de-DE')+(s.length>10?' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'')};
+const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const ob=id=>S.objects.find(o=>o.id===id);
+const nm=u=>(S.members[u]&&S.members[u].name)||'Unbekannt';
+const cost=b=>{const o=ob(b.o);if(!o)return 0;const d=Math.max(1,Math.ceil((ts(b.e,1)-ts(b.s))/864e5));
+ const q=o.unit==='Tag'?d:o.unit==='Woche'?Math.ceil(d/7):o.unit==='Stunde'?Math.max(1,Math.ceil((ts(b.e)-ts(b.s))/36e5)):Math.max(0,(b.kmE||0)-(b.kmS||0));return q*(o.price||0)};
+const ov=(o,s,e)=>S.bookings.filter(b=>b.o===o&&ts(b.s)<=ts(e,1)&&ts(b.e,1)>=ts(s));
+const dayB=(ds,o)=>S.bookings.filter(b=>(!o||b.o===o)&&ts(b.s)<=ts(ds,1)&&ts(b.e,1)>=ts(ds));
+const seen=()=>{try{return +localStorage.getItem('seen')||0}catch(e){return 0}};
+const setSeen=()=>{try{localStorage.setItem('seen',Date.now())}catch(e){}};
+const mine=n=>(n.to==='all'||n.to===S.uid)&&n.by!==S.uid;
+const note=(to,text)=>db.collection('notes').add({c:S.c,to,text,pushed:false,ts:Date.now(),by:S.uid});
+const sync=()=>['objects','bookings','todos','expenses','notes'].forEach(k=>S[k]=(S.raw[k]||[]).filter(x=>x.c&&x.c===S.c));
+async function joinC(id){const ref=db.collection('communities').doc(id),s=await ref.get(),d=s.data()||{},mem=d.mem||[];if(!mem.includes(S.uid))await ref.update({mem:mem.concat(S.uid)});const list=S.my.includes(id)?S.my:S.my.concat(id);S.my=list;await db.doc('data/users/'+S.uid+'/mem').set({list:list,last:id});S.comms[id]=Object.assign({},d,{mem:mem.includes(S.uid)?mem:mem.concat(S.uid)});S.c=id;subC();subComms();sync();S.v='home';S.p={};S.h=[];S.f={};S.msg=''}
+let U=[],UC=[];const exists=async i=>{try{return (await fs.doc('communities/'+i).get()).exists}catch(e){return false}};
+function subC(){U.forEach(f=>f());U=[];if(!S.c)return;['objects','bookings','todos','expenses','notes'].forEach(c=>U.push(fs.collection(c).where('c','==',S.c).onSnapshot(s=>{S.raw[c]=s.docs.map(d=>Object.assign({id:d.id},d.data()));sync();r()},e=>{S.msg=e.message;r()})))}
+function subComms(){UC.forEach(f=>f());UC=S.my.map(i=>fs.doc('communities/'+i).onSnapshot(s=>{if(s.exists){S.comms[i]=s.data();r()}}))}
+const loginHtml=()=>`<div class="top"><h1>Sharely</h1></div>${S.msg?`<div class="warn">${E(S.msg)}</div>`:''}<div class="card"><label>E-Mail</label><input id="em" type="email" autocomplete="username"><label>Passwort (mind. 6 Zeichen)</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" data-a="login">Anmelden</button><button class="btn s" data-a="signup">Neues Konto erstellen</button></div>`;
+async function boot(){if(S.booted)return;S.booted=1;const m=/^#j-([A-Za-z0-9-]+)$/.exec(location.hash);if(m&&await exists(m[1])){await joinC(m[1])}else if(S.last&&S.my.includes(S.last)&&S.comms[S.last]){S.c=S.last;subC();sync()}else if(S.my.length===1&&S.comms[S.my[0]]){S.c=S.my[0];subC();sync()}if(!S.c)S.v='comm';r()}
+const pend=()=>S.bookings.filter(b=>b.u===S.uid&&!b.fb&&ts(b.e,1)<Date.now());
+const soon=()=>S.todos.filter(t=>t.d&&!t.x&&(ts(t.d)-Date.now())<7*864e5&&ts(t.d,1)>Date.now());
+const yb=()=>S.bookings.filter(b=>b.s.slice(0,4)==S.yr);
+
+function cal(o,click){const d=S.cm,y=d.getFullYear(),m=d.getMonth(),off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+ let h=`<div class="row"><button class="ic" data-a="cm" data-d="-1">‹</button><b>${d.toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</b><button class="ic" data-a="cm" data-d="1">›</button></div><div class="cal">`;
+ ['Mo','Di','Mi','Do','Fr','Sa','So'].forEach(x=>h+=`<i>${x}</i>`);
+ for(let i=0;i<off;i++)h+='<i></i>';
+ for(let k=1;k<=n;k++){const ds=iso(new Date(y,m,k)),c=dayB(ds,o).length,t=S.todos.some(t=>t.d===ds&&!t.x&&(!o||t.o===o));
+  h+=`<button class="d${c?' b':''}${ds===iso(new Date())?' t':''}" ${click?`data-a="${click}" data-d="${ds}"`:''}>${k}${t?'<s></s>':''}</button>`}
+ return h+'</div>'}
+
+const T={home:'Sharely',comm:'Gemeinschaft',set:'Einstellungen',objs:'Objekt wählen',info:'Objektinfo',book:'Buchungszeitraum',check:'Kontrolle',done:'Bestätigt',cal:'Kalender',cost:'Kosten',cp:'Person wählen',cb:'Bilanz',co:'Objektübersicht',todo:'To do’s',nt:'Mitteilungen',fb:'Rückmeldung'};
+const ST={set:1,objs:2,info:3,book:4,check:5,cost:2,cp:3,cb:4,co:3,todo:2};
+function head(){const c=S.notes.filter(n=>mine(n)&&n.ts>seen()).length,st=S.v==='cal'?(S.p.day?3:2):S.v==='comm'?'0':ST[S.v];
+ return `<div class="top">${S.v!=='home'&&!(S.v==='comm'&&!S.c)?'<button class="ic" data-a="back">‹</button>':''}<h1>${S.v==='home'?`<span data-a="goto" data-v="comm" style="cursor:pointer">Sharely ▾<small>${E((S.comms[S.c]||{}).name||'')}</small></span>`:(T[S.v]||'')}${st?`<small>Step ${st}</small>`:''}</h1><button class="ic" data-a="goto" data-v="nt">🔔${c?`<b class="bd">${c}</b>`:''}</button></div>`+(S.msg?`<div class="warn">${E(S.msg)}</div>`:'')}
+
+const objCards=a=>S.objects.length?S.objects.map(o=>`<button class="tile" style="width:100%;margin-bottom:10px;text-align:left" data-a="${a}" data-id="${o.id}"><b>${E(o.name)}</b><br><span class="mu" style="font-size:14px;display:inline">${eur(o.price||0)} pro ${E(o.unit)}</span></button>`).join(''):'<div class="card mu">Noch keine Objekte. Lege sie unter Einstellungen an.</div>';
+const todoList=(l,o)=>l.length?l.map(t=>`<div class="li row"><div class="${t.x?'x':''}">${o?'<b>'+E((ob(t.o)||{}).name)+'</b><br>':''}${E(t.t)}${t.d?` <span class="mu">· ${fd(t.d)}</span>`:''}</div><input type="checkbox" style="width:24px;margin:0" data-a="tgl" data-id="${t.id}" ${t.x?'checked':''}></div>`).join(''):'<div class="mu">Nichts offen.</div>';
+const todoForm=(oid)=>`<div class="card"><b>Neues To do</b>${oid?'':`<select id="tobj">${S.objects.map(o=>`<option value="${o.id}">${E(o.name)}</option>`).join('')}</select>`}<input id="tt" placeholder="Was steht an?"><label>Datum (optional)</label><input id="td" type="date"><button class="btn" data-a="addtodo" data-id="${oid||''}">Hinzufügen</button></div>`;
+
+const V={
+home(){const p=pend(),s=soon();
+ return (!S.members[S.uid]?'<div class="warn">Bitte zuerst deinen Namen in den Einstellungen eintragen.</div>':'')+
+ p.map(b=>`<div class="card"><b>Nach der Nutzung: ${E((ob(b.o)||{}).name)}</b><div class="mu">${fd(b.s)} bis ${fd(b.e)}</div><button class="btn" data-a="fb" data-id="${b.id}">Rückmeldung geben</button></div>`).join('')+
+ (s.length?`<div class="warn"><b>In den nächsten 7 Tagen:</b><br>${s.map(t=>E((ob(t.o)||{}).name)+': '+E(t.t)+' ('+fd(t.d)+')').join('<br>')}</div>`:'')+
+ `<div class="tiles">${[['cal','📅','Kalender'],['objs','🚗','Objekte'],['cost','💶','Kosten'],['todo','✅','To do’s'],['set','⚙️','Einstellungen']].map(x=>`<button class="tile" data-a="goto" data-v="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div>`},
+set(){const t=S.tab,e=S.edit,o=e&&e!=='new'?ob(e)||{}:{};
+ let h=`<div class="chips"><button class="chip${t==='p'?' on':''}" data-a="tab" data-t="p">Personen</button><button class="chip${t==='o'?' on':''}" data-a="tab" data-t="o">Objekte</button><button class="chip${t==='g'?' on':''}" data-a="tab" data-t="g">Gemeinschaft</button></div>`;
+ if(t==='g'){const g=S.comms[S.c]||{},L=BASE+'#j-'+S.c;return h+`<div class="card"><label>Name der Gemeinschaft</label><input id="gn" value="${E(g.name)}"><button class="btn" data-a="savec">Speichern</button></div><div class="card"><label>Einladungslink</label><input id="lk" readonly value="${E(L)}"><button class="btn" data-a="copyl">Link kopieren</button><div class="mu" style="margin-top:8px">Beitreten können nur Personen, die Zugriff auf Sharely haben (Einladung per E-Mail im Teilen-Menü).</div></div><div class="card mu">Mitglieder (${(g.mem||[]).length}): ${(g.mem||[]).map(i=>E(nm(i))).join(', ')}</div>`}
+ if(t==='p')return h+`<div class="card"><label>Dein Name</label><input id="nm" value="${E(nm(S.uid)==='Unbekannt'?'':nm(S.uid))}"><button class="btn" data-a="savename">Speichern</button></div><div class="card"><button class="btn s" data-a="pushon">Push-Nachrichten aktivieren</button><button class="btn d" data-a="logout">Abmelden</button></div><div class="card mu">Mitglieder: ${((S.comms[S.c]||{}).mem||[]).map(i=>E(nm(i))).join(', ')||'–'}</div>`;
+ if(e)return h+`<div class="card"><label>Objektname</label><input id="on" value="${E(o.name)}"><label>Kosten pro Einheit (€)</label><input id="op" type="number" step="0.01" min="0" value="${E(o.price)}"><label>Einheit</label><select id="ou">${['Tag','KM','Stunde','Woche'].map(u=>`<option${o.unit===u?' selected':''}>${u}</option>`).join('')}</select><label>Nutzungsbedingungen</label><textarea id="ot" rows="4">${E(o.terms)}</textarea><button class="btn" data-a="saveobj">Speichern</button><button class="btn s" data-a="editobj" data-id="">Abbrechen</button>${e!=='new'?`<button class="btn d" data-a="delobj" data-id="${e}">${S.cd===e?'Wirklich löschen?':'Objekt löschen'}</button>`:''}</div>`;
+ return h+S.objects.map(o=>`<div class="card row"><div><b>${E(o.name)}</b><div class="mu">${eur(o.price||0)} pro ${E(o.unit)}</div></div><button class="btn s" style="width:auto" data-a="editobj" data-id="${o.id}">Bearbeiten</button></div>`).join('')+`<button class="btn" data-a="editobj" data-id="new">+ Objekt</button>`},
+comm(){const l=S.my.filter(i=>S.comms[i]);return `<div class="card mu">Wähle deine Gemeinschaft oder lege eine neue an. Zum Beitreten öffne den Einladungslink.</div>`+l.map(i=>`<button class="tile" style="width:100%;margin-bottom:10px;text-align:left" data-a="selc" data-id="${i}"><b>${E(S.comms[i].name)}</b>${i===S.c?' ✓':''}<br><span class="mu" style="font-size:14px">${(S.comms[i].mem||[]).length} Mitglied(er)</span></button>`).join('')+`<div class="card"><b>Neue Gemeinschaft</b><input id="cn" placeholder="Name der Gemeinschaft"><button class="btn" data-a="newc">Erstellen</button></div>`},
+objs:()=>objCards('pick'),
+info(){const o=ob(S.f.o);if(!o)return'';return `<div class="card"><h2 style="margin:0">${E(o.name)}</h2><p><b>${eur(o.price||0)}</b> pro ${E(o.unit)}</p><label>Nutzungsbedingungen</label><div>${E(o.terms)||'<span class="mu">Keine hinterlegt.</span>'}</div></div><div class="card"><b>To do’s</b>${todoList(S.todos.filter(t=>t.o===o.id&&!t.x))}</div>${todoForm(o.id)}<button class="btn" data-a="goto" data-v="book">Weiter zur Buchung</button>`},
+book(){const o=ob(S.f.o),h=o.unit==='Stunde',ty=h?'datetime-local':'date',w=S.f.warn?ov(o.id,S.f.s,S.f.e):[];
+ return `<div class="card"><b>${E(o.name)}</b>${cal(o.id,'')}<div class="mu">Blau = bereits gebucht</div></div>`+
+ (w.length?`<div class="warn"><b>Doppelbuchung:</b><br>${w.map(b=>E(nm(b.u))+': '+fd(b.s)+' bis '+fd(b.e)).join('<br>')}<button class="btn" data-a="ok">Trotzdem dazubuchen</button></div>`:'')+
+ `<div class="card"><label>Von</label><input id="bs" type="${ty}" value="${E(S.f.s||S.f.d||'')}"><label>Bis</label><input id="be" type="${ty}" value="${E(S.f.e||S.f.d||'')}">${o.unit==='KM'?`<label>KM-Stand vor Abfahrt</label><input id="bk" type="number" min="0" value="${E(S.f.kmS||'')}">`:''}<button class="btn" data-a="booknext">Weiter</button></div>`},
+check(){const o=ob(S.f.o),b={o:o.id,s:S.f.s,e:S.f.e,kmS:S.f.kmS},w=ov(o.id,b.s,b.e);
+ return `<div class="card"><b>${E(o.name)}</b><div class="li">Zeitraum: ${fd(b.s)} bis ${fd(b.e)}</div>${o.unit==='KM'?`<div class="li">KM-Stand Start: ${b.kmS}<br><span class="mu">Abrechnung nach Rückgabe: ${eur(o.price||0)} pro KM</span></div>`:''}${w.length?`<div class="li mu">Zusammen mit: ${[...new Set(w.map(x=>nm(x.u)))].map(E).join(', ')}</div>`:''}<div class="tot">${o.unit==='KM'?'Kosten: nach Fahrt':'Gesamtkosten: '+eur(cost(b))}</div></div><button class="btn" data-a="confirm">Verbindlich buchen</button>`},
+done:()=>`<div class="card"><h2 style="margin-top:0">Gebucht ✓</h2>Die Buchung ist gespeichert. Bereits eingetragene Nutzer wurden benachrichtigt.</div><button class="btn" data-a="home">Zur Startseite</button>`,
+cal(){const d=S.p.day;let h=`<div class="card">${cal('', 'day')}</div>`;if(!d)return h;
+ const bs=dayB(d),ts_=S.todos.filter(t=>t.d===d&&!t.x);
+ return h+`<div class="card"><div class="row"><b>${fd(d)}</b><button class="ic" data-a="newb" data-d="${d}">+</button></div>${bs.length?bs.map(b=>`<div class="li"><b>${E((ob(b.o)||{}).name)}</b><br><span class="mu">${E(nm(b.u))} · ${fd(b.s)} bis ${fd(b.e)}</span></div>`).join(''):'<div class="mu">Keine Buchungen.</div>'}${ts_.map(t=>`<div class="li">✅ ${E((ob(t.o)||{}).name)}: ${E(t.t)}</div>`).join('')}</div>`},
+cost:()=>`<button class="tile" style="width:100%;margin-bottom:10px" data-a="goto" data-v="cp"><span>👤</span>Person</button><button class="tile" style="width:100%" data-a="goto" data-v="co"><span>🚗</span>Objekt</button>`,
+cp(){const ids=[...new Set([...((S.comms[S.c]||{}).mem||[]),...S.bookings.map(b=>b.u)])];return ids.map(i=>`<button class="tile" style="width:100%;margin-bottom:10px" data-a="pp" data-id="${i}">${E(nm(i))}</button>`).join('')||'<div class="card mu">Noch keine Personen.</div>'},
+cb(){const u=S.f.u,l=yb().filter(b=>b.u===u);let t=0;
+ return yrBar()+`<div class="card"><b>${E(nm(u))}</b>${S.objects.map(o=>{const x=l.filter(b=>b.o===o.id);if(!x.length)return'';const c=x.reduce((a,b)=>a+cost(b),0);t+=c;return `<div class="li row"><div>${E(o.name)}<div class="mu">${x.length} Buchung(en)${x.some(b=>o.unit==='KM'&&!b.kmE)?' · KM offen':''}</div></div><b>${eur(c)}</b></div>`}).join('')||'<div class="mu">Keine Buchungen in diesem Jahr.</div>'}<div class="tot row"><span>Gesamt</span><span>${eur(t)}</span></div></div>`},
+co(){let ei=0,ea=0;const l=yb(),ex=S.expenses.filter(x=>(x.d||'').slice(0,4)==S.yr);
+ return yrBar()+S.objects.map(o=>{const i=l.filter(b=>b.o===o.id).reduce((a,b)=>a+cost(b),0),a=ex.filter(x=>x.o===o.id).reduce((s,x)=>s+(x.a||0),0);ei+=i;ea+=a;return `<div class="card"><b>${E(o.name)}</b><div class="li row"><span>Einnahmen</span><span>${eur(i)}</span></div><div class="li row"><span>Ausgaben</span><span>${eur(a)}</span></div><div class="row"><b>Saldo</b><b>${eur(i-a)}</b></div></div>`}).join('')+
+ `<div class="card tot"><div class="row"><span>Einnahmen gesamt</span><span>${eur(ei)}</span></div><div class="row"><span>Ausgaben gesamt</span><span>${eur(ea)}</span></div><div class="row"><span>Saldo</span><span>${eur(ei-ea)}</span></div></div>`+
+ `<div class="card"><b>Ausgabe erfassen</b><select id="eo">${S.objects.map(o=>`<option value="${o.id}">${E(o.name)}</option>`).join('')}</select><input id="ea" type="number" step="0.01" min="0" placeholder="Betrag in €"><input id="ex" placeholder="Wofür?"><button class="btn" data-a="addexp">Speichern</button></div>`},
+todo(){return `<button class="btn" style="margin:0 0 10px" data-a="togadd">${S.f.add?'Schließen':'+ Neues To do'}</button>`+(S.f.add?todoForm(''):'')+S.objects.map(o=>`<div class="card"><b>${E(o.name)}</b>${todoList(S.todos.filter(t=>t.o===o.id))}</div>`).join('')},
+nt(){const l=S.notes.filter(mine).sort((a,b)=>b.ts-a.ts).slice(0,40),s=soon();setSeen();
+ return (s.length?`<div class="card"><b>Erinnerungen (7 Tage)</b>${s.map(t=>`<div class="li">${E((ob(t.o)||{}).name)}: ${E(t.t)}<div class="mu">${fd(t.d)}</div></div>`).join('')}</div>`:'')+`<div class="card">${l.length?l.map(n=>`<div class="li">${E(n.text)}<div class="mu">${new Date(n.ts).toLocaleString('de-DE')}</div></div>`).join(''):'<div class="mu">Keine Mitteilungen.</div>'}</div><div class="mu">Mitteilungen erscheinen in der App. Echte Handy-Push-Nachrichten sind in dieser Version nicht möglich.</div>`},
+fb(){const b=S.bookings.find(x=>x.id===S.p.id),o=b&&ob(b.o);if(!o)return'';
+ return `<div class="card"><b>${E(o.name)}</b><div class="mu">${fd(b.s)} bis ${fd(b.e)}</div>${o.unit==='KM'?`<label>KM-Stand nach Ankunft (Start: ${b.kmS||0})</label><input id="fk" type="number" min="${b.kmS||0}">`:''}<label>Gibt es To do’s oder stimmt etwas nicht? (leer lassen, wenn alles passt)</label><textarea id="fx" rows="3"></textarea><label>Datum (optional)</label><input id="fdt" type="date"><button class="btn" data-a="sendfb" data-id="${b.id}">Absenden</button></div>`}
+};
+const yrBar=()=>`<div class="row" style="margin-bottom:10px"><button class="ic" data-a="yr" data-d="-1">‹</button><b>${S.yr}</b><button class="ic" data-a="yr" data-d="1">›</button></div>`;
+
+function r(){const A=$('#app');
+ if(S.login){A.innerHTML=loginHtml();return}
+ if(!S.ready){A.innerHTML='<div class="card">Lädt …</div>';return}
+ const k=S.v+JSON.stringify(S.p),sv={},ae=document.activeElement;
+ A.querySelectorAll('input,textarea,select').forEach(x=>{if(x.id)sv[x.id]=x.value});
+ let b='';try{b=V[S.v]()}catch(e){b='<div class="card">Fehler beim Anzeigen.</div>'}
+ A.innerHTML=head()+b;
+ if(k===S.k)A.querySelectorAll('input,textarea,select').forEach(x=>{if(x.id&&sv[x.id]!==undefined)x.value=sv[x.id]});
+ if(ae&&ae.id&&k===S.k){const n=document.getElementById(ae.id);if(n)n.focus()}
+ S.k=k}
+
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-a]');if(!t||!db)return;const a=t.dataset.a,D=t.dataset,v=i=>(document.getElementById(i)||{}).value||'';
+ try{switch(a){
+ case'goto':go(D.v);break;
+ case'login':await auth.signInWithEmailAndPassword(v('em').trim(),v('pw'));break;
+ case'signup':await auth.createUserWithEmailAndPassword(v('em').trim(),v('pw'));break;
+ case'logout':await auth.signOut();location.reload();break;
+ case'pushon':{if(!('serviceWorker' in navigator)||!window.Notification){S.msg='Push wird hier nicht unterstützt. Auf dem iPhone zuerst zum Home-Bildschirm hinzufügen.';r();return}
+  if(await Notification.requestPermission()!=='granted'){S.msg='Benachrichtigungen wurden nicht erlaubt.';r();return}
+  const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js'),tk=await firebase.messaging().getToken({vapidKey:CFG.vapid,serviceWorkerRegistration:reg});
+  await fs.doc('tokens/'+S.uid).set({list:firebase.firestore.FieldValue.arrayUnion(tk)},{merge:true});S.msg='Push aktiviert.';r();break}
+ case'newc':{const n=v('cn').trim();if(!n){S.msg='Bitte einen Namen eingeben.';r();return}const ref=await db.collection('communities').add({name:n,owner:S.uid,mem:[S.uid],ts:Date.now()});await joinC(ref.id);r();break}
+ case'selc':await joinC(D.id);r();break;
+ case'savec':{const n=v('gn').trim();if(!n)return;await db.collection('communities').doc(S.c).update({name:n});S.msg='Gespeichert.';r();break}
+ case'copyl':{const i=document.getElementById('lk');i.select();try{await navigator.clipboard.writeText(i.value);S.msg='Link kopiert.'}catch(x){S.msg='Link markiert, bitte kopieren.'}r();break}
+ case'back':back();break;
+ case'home':home();break;
+ case'cm':S.cm=new Date(S.cm.getFullYear(),S.cm.getMonth()+ +D.d,1);r();break;
+ case'yr':S.yr+= +D.d;r();break;
+ case'day':S.p={day:D.d};r();break;
+ case'newb':S.f={d:D.d};go('objs');break;
+ case'tab':S.tab=D.t;S.edit=null;r();break;
+ case'savename':{const n=v('nm').trim();if(!n)return;await db.collection('members').doc(S.uid).set({name:n});S.msg='Gespeichert.';r();break}
+ case'editobj':S.edit=D.id||null;S.cd=null;r();break;
+ case'saveobj':{const d={name:v('on').trim(),price:+v('op')||0,unit:v('ou')||'Tag',terms:v('ot')};if(!d.name){S.msg='Bitte einen Objektnamen eingeben.';r();return}
+  if(S.edit&&S.edit!=='new')await db.collection('objects').doc(S.edit).update(d);else await db.collection('objects').add(Object.assign({c:S.c},d));S.edit=null;S.msg='';r();break}
+ case'delobj':if(S.cd===D.id){await db.collection('objects').doc(D.id).delete();S.edit=null;S.cd=null}else S.cd=D.id;r();break;
+ case'pick':S.f={o:D.id,d:S.f.d};go('info');break;
+ case'togadd':S.f.add=!S.f.add;r();break;
+ case'addtodo':{const o=D.id||v('tobj'),x=v('tt').trim();if(!o||!x){S.msg='Bitte Objekt und Text angeben.';r();return}
+  await db.collection('todos').add({c:S.c,o,t:x,d:v('td'),x:0,remind:false,by:S.uid,ts:Date.now()});await note('all',nm(S.uid)+' hat ein To do bei '+(ob(o)||{}).name+' angelegt: '+x);S.msg='';S.f.add=false;r();break}
+ case'tgl':await db.collection('todos').doc(D.id).update({x:t.checked?1:0});break;
+ case'booknext':{const o=ob(S.f.o),s=v('bs'),en=v('be');if(!s||!en||ts(en,1)<ts(s)){S.msg='Bitte einen gültigen Zeitraum wählen.';r();return}
+  if(o.unit==='KM'&&v('bk')===''){S.msg='Bitte den KM-Stand vor Abfahrt eintragen.';r();return}
+  const same=S.f.s===s&&S.f.e===en;S.f.s=s;S.f.e=en;S.f.kmS=+v('bk')||0;if(!same)S.f.ok=0;
+  if(ov(o.id,s,en).length&&!S.f.ok){S.f.warn=1;S.msg='';r();return}go('check');break}
+ case'ok':S.f.ok=1;S.f.warn=0;go('check');break;
+ case'confirm':{const o=ob(S.f.o),w=ov(o.id,S.f.s,S.f.e);
+  await db.collection('bookings').add({c:S.c,o:o.id,u:S.uid,s:S.f.s,e:S.f.e,kmS:S.f.kmS||0,ts:Date.now()});
+  for(const u of new Set(w.map(x=>x.u)))if(u!==S.uid)await note(u,nm(S.uid)+' hat sich bei '+o.name+' von '+fd(S.f.s)+' bis '+fd(S.f.e)+' dazugebucht.');
+  S.f={};S.h=[];go('done');break}
+ case'pp':S.f.u=D.id;go('cb');break;
+ case'addexp':{const x=+v('ea');if(!x||!v('eo')){S.msg='Bitte Betrag angeben.';r();return}await db.collection('expenses').add({c:S.c,o:v('eo'),a:x,t:v('ex'),d:iso(new Date())});S.msg='';r();break}
+ case'fb':go('fb',{id:D.id});break;
+ case'sendfb':{const b=S.bookings.find(x=>x.id===D.id),o=ob(b.o),u={fb:1};
+  if(o.unit==='KM'){const k=+v('fk');if(!k||k<(b.kmS||0)){S.msg='Bitte einen gültigen KM-Stand nach Ankunft eintragen.';r();return}u.kmE=k}
+  await db.collection('bookings').doc(b.id).update(u);const x=v('fx').trim();
+  if(x){await db.collection('todos').add({c:S.c,o:o.id,t:x,d:v('fdt'),x:0,remind:false,by:S.uid,ts:Date.now()});await note('all','Rückmeldung zu '+o.name+' von '+nm(S.uid)+': '+x)}
+  home();break}
+ }}catch(err){S.msg='Aktion fehlgeschlagen: '+(err&&err.message||err);r()}});
+
+db=fs;
+auth.onAuthStateChanged(async u=>{
+ if(!u){S.login=1;S.ready=1;S.uid=null;r();return}
+ S.login=0;S.uid=u.uid;S.msg='';S.booted=0;S.ready=0;r();
+ fs.collection('members').onSnapshot(s=>{S.members={};s.docs.forEach(d=>S.members[d.id]=d.data());r()});
+ let f=0;fs.doc('data/users/'+u.uid+'/mem').onSnapshot(async s=>{const d=s.exists?s.data():{};S.my=d.list||[];S.last=d.last||null;
+  if(!f){f=1;await Promise.all(S.my.map(i=>fs.doc('communities/'+i).get().then(x=>{if(x.exists)S.comms[i]=x.data()}).catch(()=>{})));S.ready=1;await boot()}
+  subComms();r()},()=>{S.ready=1;r()});
+});
+</script></body></html>
